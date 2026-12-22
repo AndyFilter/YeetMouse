@@ -2,6 +2,9 @@ name: Build and Release
 
 on:
   workflow_dispatch: {}
+  push:
+    branches:
+      - master
 
   workflow_run:
     workflows:
@@ -19,15 +22,17 @@ permissions:
 jobs:
   check-prerequisites:
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
     outputs:
       ready: ${{ steps.check.outputs.ready }}
 
     steps:
-      - name: Check prerequisite workflows
+      - name: Wait for CI and Integration
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
-          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          SHA: ${{ github.sha }}
           REPO: ${{ github.repository }}
           EVENT: ${{ github.event_name }}
         run: |
@@ -36,27 +41,62 @@ jobs:
             exit 0
           fi
 
-          READY=true
+          WORKFLOWS=(
+            "CI (Build + Test)"
+            "Integration (Install + Uninstall + Test)"
+          )
 
-          for workflow in build_and_test.yml integration.yml; do
-            RUN=$(gh api \
-              "repos/$REPO/actions/workflows/$workflow/runs?head_sha=$SHA&per_page=100" \
-              --jq '.workflow_runs
-                | map(select(.event == "push" and .head_branch == "master"))
-                | sort_by(.created_at)
-                | last
-                | if . == null then "not found"
-                  else [.status, (.conclusion // "")] | @tsv
-                  end')
+          for attempt in $(seq 1 240); do
+            ALL_SUCCESS=true
+            FAILED=false
 
-            echo "$workflow: ${RUN:-not found}"
+            for workflow in "${WORKFLOWS[@]}"; do
+              RUN=$(gh api \
+                "repos/$REPO/actions/runs?head_sha=$SHA&per_page=100" \
+                --jq ".workflow_runs
+                  | map(select(
+                      .name == \"$workflow\" and
+                      .event == \"push\" and
+                      .head_branch == \"master\"
+                    ))
+                  | sort_by(.created_at)
+                  | last
+                  | if . == null then \"missing\"
+                    else [.status, (.conclusion // \"\")] | @tsv
+                    end")
 
-            if [[ "$RUN" != $'completed\tsuccess' ]]; then
-              READY=false
+              echo "$workflow: $RUN"
+
+              if [[ "$RUN" == "completed"$'\t'"success" ]]; then
+                continue
+              fi
+
+              if [[ "$RUN" == completed$'\t'* ]]; then
+                FAILED=true
+                break
+              fi
+
+              ALL_SUCCESS=false
+            done
+
+            if [[ "$FAILED" == true ]]; then
+              echo "A prerequisite workflow failed."
+              echo "ready=false" >> "$GITHUB_OUTPUT"
+              exit 0
             fi
+
+            if [[ "$ALL_SUCCESS" == true ]]; then
+              echo "Both workflows succeeded!"
+              echo "ready=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+
+            echo "Waiting for prerequisite workflows ($attempt/240)..."
+            sleep 15
           done
 
-          echo "ready=$READY" >> "$GITHUB_OUTPUT"
+          echo "Timed out waiting for prerequisite workflows."
+          exit 1
 
   build-debian:
     needs: check-prerequisites

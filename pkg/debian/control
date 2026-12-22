@@ -1,0 +1,35 @@
+Source: yeetmouse
+Section: utils
+Priority: optional
+Maintainer: dsys1100 <d@310804.xyz>
+Build-Depends: debhelper-compat (= 13), build-essential, pkg-config, libglfw3-dev, libgl1-mesa-dev
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+Homepage: https://github.com/AndyFilter/YeetMouse
+
+Package: yeetmouse
+Architecture: all
+Depends: yeetmouse-driver-dkms, yeetmouse-tools, yeetmouse-gui
+Description: Complete YeetMouse installation (meta-package)
+ Installs the YeetMouse kernel driver, command-line tools and graphical
+ configuration application.
+
+Package: yeetmouse-driver-dkms
+Architecture: all
+Depends: ${misc:Depends}, dkms
+Description: YeetMouse kernel module source for DKMS
+ Installs the YeetMouse kernel module source and DKMS configuration.
+ The module is compiled for the target machine's installed kernel.
+
+Package: yeetmouse-tools
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, yeetmouse-driver-dkms, systemd
+Description: YeetMouse command-line engine and system integration
+ Installs yeetmousectl, the default configuration, systemd service and
+ systemd-sysusers group declaration.
+
+Package: yeetmouse-gui
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, yeetmouse-driver-dkms, libglfw3, libgl1
+Description: YeetMouse graphical configuration application
+ Installs the graphical configuration application, desktop entry and icon.

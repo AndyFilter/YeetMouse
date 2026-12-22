@@ -1,0 +1,17 @@
+#!/bin/sh
+set -e
+case "$1" in
+  configure)
+    modname="yeetmouse-driver"
+    version="$(sed -n 's/^YEETMOUSE_VERSION[[:space:]]*:?=[[:space:]]*//p' /usr/src/yeetmouse-driver-*/version.mk 2>/dev/null | head -n1)"
+    if [ -n "$version" ]; then
+      dkms add -m "$modname" -v "$version" 2>/dev/null || true
+      if ! dkms install -m "$modname" -v "$version"; then
+        echo "YeetMouse: DKMS build/install failed. Install matching kernel headers, then run: dkms autoinstall -m $modname -v $version" >&2
+      else
+        modprobe yeetmouse || true
+      fi
+    fi
+    ;;
+esac
+exit 0

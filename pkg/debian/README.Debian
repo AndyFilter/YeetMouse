@@ -1,0 +1,13 @@
+YeetMouse is split into four packages:
+  yeetmouse              meta-package
+  yeetmouse-driver-dkms  DKMS source and kernel module
+  yeetmouse-tools        CLI, config and systemd integration
+  yeetmouse-gui          graphical application
+
+The DKMS module is compiled on the target system. Install headers matching
+the running kernel if they are not already installed.
+
+After installation, add desktop users who should configure the module to
+the yeetmouse group:
+  sudo usermod -aG yeetmouse USER
+Then start a new login session.

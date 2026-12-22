@@ -1,0 +1,9 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: YeetMouse
+Source: https://github.com/AndyFilter/YeetMouse
+
+Files: *
+Copyright: Upstream contributors
+License: GPL-2
+ The upstream project is distributed under GPL-2. The complete license text
+ is available in the upstream source tree in the LICENSE file.

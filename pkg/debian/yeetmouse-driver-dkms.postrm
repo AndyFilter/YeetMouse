@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+case "$1" in
+  remove|purge)
+    for d in /usr/src/yeetmouse-driver-*; do
+      [ -d "$d" ] || continue
+      v="${d##*-}"
+      dkms remove -m yeetmouse-driver -v "$v" --all 2>/dev/null || true
+    done
+    ;;
+esac
+exit 0

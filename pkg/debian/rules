@@ -1,0 +1,51 @@
+#!/usr/bin/make -f
+include /usr/share/dpkg/default.mk
+
+UPSTREAM_VERSION := $(shell sed -n 's/^[[:space:]]*YEETMOUSE_VERSION[[:space:]]*[:?]*=[[:space:]]*//p' version.mk | head -n1)
+DKMS_NAME := $(shell sed -n 's/^[[:space:]]*DKMS_NAME[[:space:]]*[:?]*=[[:space:]]*//p' version.mk | head -n1)
+
+%:
+	dh $@
+
+# DKMS sources are packaged, not compiled on the build host.
+# Upstream's clean target requires the running kernel's build directory.
+override_dh_auto_clean:
+	@echo "Skipping upstream kernel-module clean; no kernel headers required for packaging"
+
+override_dh_auto_build:
+	$(MAKE) yeetmousectl
+	$(MAKE) GUI
+
+override_dh_auto_install:
+	# DKMS source tree
+	$(MAKE) DESTDIR=$(CURDIR)/debian/yeetmouse-driver-dkms setup_dkms
+	# Keep upstream's DKMS package name/version and fill the module version.
+	sed 's/#MODULE_VERSION#/$(UPSTREAM_VERSION)/g' install_files/dkms/dkms.conf \
+	  > debian/yeetmouse-driver-dkms/usr/src/$(DKMS_NAME)-$(UPSTREAM_VERSION)/dkms.conf
+
+	# CLI, config, systemd unit and sysusers group
+	install -D -m 0755 tools/yeetmousectl/yeetmousectl \
+	  debian/yeetmouse-tools/usr/bin/yeetmousectl
+	install -D -m 0644 install_files/yeetmouse.conf.sample \
+	  debian/yeetmouse-tools/usr/share/yeetmouse/yeetmouse.conf.sample
+	install -D -m 0644 install_files/systemd/yeetmouse.service \
+	  debian/yeetmouse-tools/usr/lib/systemd/system/yeetmouse.service
+	install -D -m 0644 install_files/sysusers/yeetmouse.conf \
+	  debian/yeetmouse-tools/usr/lib/sysusers.d/yeetmouse.conf
+	install -D -m 0644 install_files/yeetmouse.conf.sample \
+	  debian/yeetmouse-tools/etc/yeetmouse.conf
+
+	# GUI, desktop entry and icon
+	install -D -m 0755 gui/YeetMouseGui debian/yeetmouse-gui/usr/bin/yeetmouse
+	install -D -m 0644 install_files/yeetmouse.desktop \
+	  debian/yeetmouse-gui/usr/share/applications/yeetmouse.desktop
+	install -D -m 0644 media/yeetmouse.png \
+	  debian/yeetmouse-gui/usr/share/icons/hicolor/256x256/apps/yeetmouse.png
+
+override_dh_installdocs:
+	dh_installdocs -pyeetmouse-driver-dkms
+	dh_installdocs -pyeetmouse-tools
+	dh_installdocs -pyeetmouse-gui
+
+override_dh_auto_test:
+	:
